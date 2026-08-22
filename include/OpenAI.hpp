@@ -39,12 +39,11 @@ struct HttpError final : std::runtime_error
 
 struct ClientConfig
 {
-  std::string base_url
-      = std::getenv ("OPENAI_BASE") || "https://api.openai.com/v1";
+  std::string base_url = std::getenv ("OPENAI_BASE");
   std::string api_key;
   std::string organization;
   std::string project;
-  std::string user_agent = std::getenv ("OPENAI_USER_AGENT") || "openaipp";
+  std::string user_agent = std::getenv ("OPENAI_USER_AGENT");
   int timeout_seconds = 60;
 };
 
