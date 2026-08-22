@@ -5,6 +5,7 @@ project(openaipp VERSION 0.1.0 LANGUAGES CXX)
 
 option(OPENAIPP_ENABLE_OPENSSL "Enable HTTPS support via OpenSSL (cpp-httplib)" ON)
 option(OPENAIPP_BUILD_SMOKE "Build a small compile-only smoke test" OFF)
+option(OPENAIPP_BUILD_DOCS "Build the documentation and manual" OFF)
 
 add_library(openaipp INTERFACE)
 add_library(openaipp::openaipp ALIAS openaipp)
@@ -39,6 +40,10 @@ if(OPENAIPP_BUILD_SMOKE)
 endif()
 
 include(GNUInstallDirs)
+
+if (OPENAIPP_BUILD_DOCS)
+   add_subdirectory(docs)
+endif()
 
 install(TARGETS openaipp EXPORT openaippTargets)
 install(DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
