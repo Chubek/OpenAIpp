@@ -1,10 +1,10 @@
 
 #pragma once
 
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <cmath>
 #include <initializer_list>
 #include <limits>
 #include <optional>
@@ -22,7 +22,8 @@ static_assert (__cplusplus >= 202002L, "openaipp requires C++20");
 // Optional high-level DSL layer (header-only dependency)
 #include <MetaTk/DSLtk/DSLtk.hpp>
 
-namespace openaipp_low {
+namespace openaipp_low
+{
 
 struct HttpError final : std::runtime_error
 {
@@ -38,11 +39,12 @@ struct HttpError final : std::runtime_error
 
 struct ClientConfig
 {
-  std::string base_url = "https://api.openai.com/v1";
+  std::string base_url
+      = std::getenv ("OPENAI_BASE") || "https://api.openai.com/v1";
   std::string api_key;
   std::string organization;
   std::string project;
-  std::string user_agent = "openaipp";
+  std::string user_agent = std::getenv ("OPENAI_USER_AGENT") || "openaipp";
   int timeout_seconds = 60;
 };
 
@@ -88,13 +90,27 @@ json_escape (std::string_view value)
     {
       switch (c)
         {
-        case '"': out += "\\\""; break;
-        case '\\': out += "\\\\"; break;
-        case '\b': out += "\\b"; break;
-        case '\f': out += "\\f"; break;
-        case '\n': out += "\\n"; break;
-        case '\r': out += "\\r"; break;
-        case '\t': out += "\\t"; break;
+        case '"':
+          out += "\\\"";
+          break;
+        case '\\':
+          out += "\\\\";
+          break;
+        case '\b':
+          out += "\\b";
+          break;
+        case '\f':
+          out += "\\f";
+          break;
+        case '\n':
+          out += "\\n";
+          break;
+        case '\r':
+          out += "\\r";
+          break;
+        case '\t':
+          out += "\\t";
+          break;
         default:
           if (c < 0x20)
             {
@@ -205,7 +221,8 @@ parse_base_url (std::string_view base_url)
   // Very small URL parser: scheme://host[:port][/path]
   auto scheme_pos = base_url.find ("://");
   if (scheme_pos == std::string_view::npos)
-    throw std::invalid_argument ("base_url must contain scheme (e.g. https://)");
+    throw std::invalid_argument (
+        "base_url must contain scheme (e.g. https://)");
 
   ParsedUrl out;
   out.scheme = std::string (base_url.substr (0, scheme_pos));
@@ -215,13 +232,17 @@ parse_base_url (std::string_view base_url)
 #if !defined(CPPHTTPLIB_OPENSSL_SUPPORT)
   if (out.scheme == "https")
     throw std::invalid_argument (
-        "https base_url requires CPPHTTPLIB_OPENSSL_SUPPORT; enable OPENAIPP_ENABLE_OPENSSL or use http");
+        "https base_url requires CPPHTTPLIB_OPENSSL_SUPPORT; enable "
+        "OPENAIPP_ENABLE_OPENSSL or use http");
 #endif
 
   auto rest = base_url.substr (scheme_pos + 3);
   auto slash = rest.find ('/');
-  auto hostport = (slash == std::string_view::npos) ? rest : rest.substr (0, slash);
-  out.base_path = (slash == std::string_view::npos) ? std::string{} : std::string (rest.substr (slash));
+  auto hostport
+      = (slash == std::string_view::npos) ? rest : rest.substr (0, slash);
+  out.base_path = (slash == std::string_view::npos)
+                      ? std::string{}
+                      : std::string (rest.substr (slash));
   if (!out.base_path.empty () && out.base_path.back () == '/')
     out.base_path.pop_back ();
 
@@ -297,14 +318,19 @@ class HttpClient
 public:
   explicit HttpClient (ClientConfig cfg)
       : cfg_ (std::move (cfg)), parsed_ (parse_base_url (cfg_.base_url)),
-        cli_ (parsed_.scheme + "://" + parsed_.host + ":" + std::to_string (parsed_.port))
+        cli_ (parsed_.scheme + "://" + parsed_.host + ":"
+              + std::to_string (parsed_.port))
   {
     cli_.set_read_timeout (cfg_.timeout_seconds, 0);
     cli_.set_write_timeout (cfg_.timeout_seconds, 0);
     cli_.set_connection_timeout (cfg_.timeout_seconds, 0);
   }
 
-  const ClientConfig &config () const { return cfg_; }
+  const ClientConfig &
+  config () const
+  {
+    return cfg_;
+  }
 
   std::string
   get (std::string_view path)
@@ -354,7 +380,8 @@ private:
 
     if (!res)
       {
-        HttpError err ("transport error: " + httplib::to_string (res.error ()));
+        HttpError err ("transport error: "
+                       + httplib::to_string (res.error ()));
         err.transport_error = res.error ();
         throw err;
       }
@@ -424,7 +451,8 @@ inline std::string
 responses_cancel (HttpClient &http, std::string_view response_id)
 {
   require_nonempty (response_id, "response_id");
-  return http.post ("/responses/" + url_encode_path_segment (response_id) + "/cancel", "{}");
+  return http.post (
+      "/responses/" + url_encode_path_segment (response_id) + "/cancel", "{}");
 }
 
 inline std::string
@@ -518,14 +546,17 @@ inline std::string
 uploads_cancel (HttpClient &http, std::string_view upload_id)
 {
   require_nonempty (upload_id, "upload_id");
-  return http.post ("/uploads/" + url_encode_path_segment (upload_id) + "/cancel", "{}");
+  return http.post (
+      "/uploads/" + url_encode_path_segment (upload_id) + "/cancel", "{}");
 }
 
 inline std::string
-uploads_complete (HttpClient &http, std::string_view upload_id, std::string body_json)
+uploads_complete (HttpClient &http, std::string_view upload_id,
+                  std::string body_json)
 {
   require_nonempty (upload_id, "upload_id");
-  return http.post ("/uploads/" + url_encode_path_segment (upload_id) + "/complete",
+  return http.post ("/uploads/" + url_encode_path_segment (upload_id)
+                        + "/complete",
                     std::move (body_json));
 }
 
@@ -552,7 +583,8 @@ inline std::string
 batches_cancel (HttpClient &http, std::string_view batch_id)
 {
   require_nonempty (batch_id, "batch_id");
-  return http.post ("/batches/" + url_encode_path_segment (batch_id) + "/cancel", "{}");
+  return http.post (
+      "/batches/" + url_encode_path_segment (batch_id) + "/cancel", "{}");
 }
 
 inline std::string
@@ -568,18 +600,22 @@ fine_tuning_jobs_create (HttpClient &http, std::string body_json)
 }
 
 inline std::string
-fine_tuning_jobs_retrieve (HttpClient &http, std::string_view fine_tuning_job_id)
+fine_tuning_jobs_retrieve (HttpClient &http,
+                           std::string_view fine_tuning_job_id)
 {
   require_nonempty (fine_tuning_job_id, "fine_tuning_job_id");
-  return http.get ("/fine_tuning/jobs/" + url_encode_path_segment (fine_tuning_job_id));
+  return http.get ("/fine_tuning/jobs/"
+                   + url_encode_path_segment (fine_tuning_job_id));
 }
 
 inline std::string
 fine_tuning_jobs_cancel (HttpClient &http, std::string_view fine_tuning_job_id)
 {
   require_nonempty (fine_tuning_job_id, "fine_tuning_job_id");
-  return http.post ("/fine_tuning/jobs/" + url_encode_path_segment (fine_tuning_job_id)
-                    + "/cancel", "{}");
+  return http.post ("/fine_tuning/jobs/"
+                        + url_encode_path_segment (fine_tuning_job_id)
+                        + "/cancel",
+                    "{}");
 }
 
 inline std::string
@@ -598,7 +634,8 @@ inline std::string
 vector_stores_retrieve (HttpClient &http, std::string_view vector_store_id)
 {
   require_nonempty (vector_store_id, "vector_store_id");
-  return http.get ("/vector_stores/" + url_encode_path_segment (vector_store_id));
+  return http.get ("/vector_stores/"
+                   + url_encode_path_segment (vector_store_id));
 }
 
 inline std::string
@@ -606,7 +643,8 @@ vector_stores_modify (HttpClient &http, std::string_view vector_store_id,
                       std::string body_json)
 {
   require_nonempty (vector_store_id, "vector_store_id");
-  return http.post ("/vector_stores/" + url_encode_path_segment (vector_store_id),
+  return http.post ("/vector_stores/"
+                        + url_encode_path_segment (vector_store_id),
                     std::move (body_json));
 }
 
@@ -614,7 +652,8 @@ inline std::string
 vector_stores_delete (HttpClient &http, std::string_view vector_store_id)
 {
   require_nonempty (vector_store_id, "vector_store_id");
-  return http.del ("/vector_stores/" + url_encode_path_segment (vector_store_id));
+  return http.del ("/vector_stores/"
+                   + url_encode_path_segment (vector_store_id));
 }
 
 inline std::string
@@ -637,7 +676,8 @@ assistants_retrieve (HttpClient &http, std::string_view assistant_id)
 }
 
 inline std::string
-assistants_modify (HttpClient &http, std::string_view assistant_id, std::string body_json)
+assistants_modify (HttpClient &http, std::string_view assistant_id,
+                   std::string body_json)
 {
   require_nonempty (assistant_id, "assistant_id");
   return http.post ("/assistants/" + url_encode_path_segment (assistant_id),
@@ -665,10 +705,12 @@ threads_retrieve (HttpClient &http, std::string_view thread_id)
 }
 
 inline std::string
-threads_modify (HttpClient &http, std::string_view thread_id, std::string body_json)
+threads_modify (HttpClient &http, std::string_view thread_id,
+                std::string body_json)
 {
   require_nonempty (thread_id, "thread_id");
-  return http.post ("/threads/" + url_encode_path_segment (thread_id), std::move (body_json));
+  return http.post ("/threads/" + url_encode_path_segment (thread_id),
+                    std::move (body_json));
 }
 
 inline std::string
@@ -682,14 +724,17 @@ inline std::string
 thread_messages_list (HttpClient &http, std::string_view thread_id)
 {
   require_nonempty (thread_id, "thread_id");
-  return http.get ("/threads/" + url_encode_path_segment (thread_id) + "/messages");
+  return http.get ("/threads/" + url_encode_path_segment (thread_id)
+                   + "/messages");
 }
 
 inline std::string
-thread_messages_create (HttpClient &http, std::string_view thread_id, std::string body_json)
+thread_messages_create (HttpClient &http, std::string_view thread_id,
+                        std::string body_json)
 {
   require_nonempty (thread_id, "thread_id");
-  return http.post ("/threads/" + url_encode_path_segment (thread_id) + "/messages",
+  return http.post ("/threads/" + url_encode_path_segment (thread_id)
+                        + "/messages",
                     std::move (body_json));
 }
 
@@ -697,19 +742,23 @@ inline std::string
 thread_runs_list (HttpClient &http, std::string_view thread_id)
 {
   require_nonempty (thread_id, "thread_id");
-  return http.get ("/threads/" + url_encode_path_segment (thread_id) + "/runs");
+  return http.get ("/threads/" + url_encode_path_segment (thread_id)
+                   + "/runs");
 }
 
 inline std::string
-thread_runs_create (HttpClient &http, std::string_view thread_id, std::string body_json)
+thread_runs_create (HttpClient &http, std::string_view thread_id,
+                    std::string body_json)
 {
   require_nonempty (thread_id, "thread_id");
-  return http.post ("/threads/" + url_encode_path_segment (thread_id) + "/runs",
+  return http.post ("/threads/" + url_encode_path_segment (thread_id)
+                        + "/runs",
                     std::move (body_json));
 }
 
 inline std::string
-thread_runs_retrieve (HttpClient &http, std::string_view thread_id, std::string_view run_id)
+thread_runs_retrieve (HttpClient &http, std::string_view thread_id,
+                      std::string_view run_id)
 {
   require_nonempty (thread_id, "thread_id");
   require_nonempty (run_id, "run_id");
@@ -718,17 +767,21 @@ thread_runs_retrieve (HttpClient &http, std::string_view thread_id, std::string_
 }
 
 inline std::string
-thread_runs_cancel (HttpClient &http, std::string_view thread_id, std::string_view run_id)
+thread_runs_cancel (HttpClient &http, std::string_view thread_id,
+                    std::string_view run_id)
 {
   require_nonempty (thread_id, "thread_id");
   require_nonempty (run_id, "run_id");
-  return http.post ("/threads/" + url_encode_path_segment (thread_id) + "/runs/"
-                    + url_encode_path_segment (run_id) + "/cancel", "{}");
+  return http.post ("/threads/" + url_encode_path_segment (thread_id)
+                        + "/runs/" + url_encode_path_segment (run_id)
+                        + "/cancel",
+                    "{}");
 }
 
 } // namespace openaipp_low
 
-namespace openaipp_high {
+namespace openaipp_high
+{
 
 using openaipp_low::ClientConfig;
 using openaipp_low::HttpClient;
@@ -741,10 +794,7 @@ struct ResponseText
 class Client
 {
 public:
-  explicit Client (ClientConfig cfg)
-      : http_ (std::move (cfg))
-  {
-  }
+  explicit Client (ClientConfig cfg) : http_ (std::move (cfg)) {}
 
   static Client
   from_env ()
@@ -767,7 +817,8 @@ public:
   ResponseText
   chat_completions_create_json (std::string body_json)
   {
-    return { openaipp_low::chat_completions_create (http_, std::move (body_json)) };
+    return { openaipp_low::chat_completions_create (http_,
+                                                    std::move (body_json)) };
   }
 
   ResponseText
@@ -788,8 +839,16 @@ public:
     return openaipp_low::files_delete (http_, file_id);
   }
 
-  const HttpClient &http () const { return http_; }
-  HttpClient &http () { return http_; }
+  const HttpClient &
+  http () const
+  {
+    return http_;
+  }
+  HttpClient &
+  http ()
+  {
+    return http_;
+  }
 
 private:
   HttpClient http_;
@@ -797,7 +856,8 @@ private:
 
 } // namespace openaipp_high
 
-namespace openaipp_dsl {
+namespace openaipp_dsl
+{
 
 namespace dsl = ::dsl;
 
@@ -808,15 +868,15 @@ struct OpenAI : dsl::DSL<OpenAI, dsl::Pipeline>
 inline constexpr auto
 models_list ()
 {
-  return dsl::pipe ([](openaipp_high::Client &c) { return c.models_list_json (); });
+  return dsl::pipe ([] (openaipp_high::Client &c)
+                      { return c.models_list_json (); });
 }
 
 inline constexpr auto
 responses_create (std::string body_json)
 {
-  return dsl::pipe ([b = std::move (body_json)](openaipp_high::Client &c) {
-    return c.responses_create_json (b).json;
-  });
+  return dsl::pipe ([b = std::move (body_json)] (openaipp_high::Client &c)
+                      { return c.responses_create_json (b).json; });
 }
 
 } // namespace openaipp_dsl
