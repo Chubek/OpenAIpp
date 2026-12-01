@@ -60,6 +60,19 @@ struct HttpError final : std::runtime_error
   }
 };
 
+/// @brief Read an environment variable as a std::string.
+/// @param name The environment variable name (may be nullptr).
+/// @return The variable value, or an empty string if unset.
+inline std::string
+getenv_string (const char *name)
+{
+  if (name == nullptr)
+    return {};
+  if (const char *v = std::getenv (name))
+    return std::string (v);
+  return {};
+}
+
 /// @brief Configuration for the HTTP client connecting to the OpenAI API.
 ///
 /// Fields default to environment variables where applicable.
@@ -67,7 +80,7 @@ struct HttpError final : std::runtime_error
 struct ClientConfig
 {
   /// @brief Base URL of the OpenAI API. Defaults to @c OPENAI_BASE env var.
-  std::string base_url = std::getenv ("OPENAI_BASE");
+  std::string base_url = getenv_string ("OPENAI_BASE", "https://api.openai.com/v1");
   /// @brief API key. Set from @c OPENAI_API_KEY.
   std::string api_key;
   /// @brief Organization ID. Set from @c OPENAI_ORG_ID.
@@ -75,7 +88,7 @@ struct ClientConfig
   /// @brief Project ID. Set from @c OPENAI_PROJECT_ID.
   std::string project;
   /// @brief User-Agent header. Defaults to @c OPENAI_USER_AGENT env var.
-  std::string user_agent = std::getenv ("OPENAI_USER_AGENT");
+  std::string user_agent = getenv_string ("OPENAI_USER_AGENT", "OpenAIpp/0.1.0");
   /// @brief HTTP request timeout in seconds. Defaults to 60.
   int timeout_seconds = 60;
 };
@@ -243,19 +256,6 @@ json_number (double value)
   oss.precision (std::numeric_limits<double>::max_digits10);
   oss << value;
   return oss.str ();
-}
-
-/// @brief Read an environment variable as a std::string.
-/// @param name The environment variable name (may be nullptr).
-/// @return The variable value, or an empty string if unset.
-inline std::string
-getenv_string (const char *name)
-{
-  if (name == nullptr)
-    return {};
-  if (const char *v = std::getenv (name))
-    return std::string (v);
-  return {};
 }
 
 /// @brief Build a ClientConfig from environment variables.
