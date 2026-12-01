@@ -30,9 +30,18 @@ std::string responses_create(HttpClient &http, std::string body_json);
 
 ```cpp
 auto client = openapipp::high::Client::from_env();
-auto response = client.responses_create_json(body_json);
-// response.json contains the parsed JSON response
+openapipp::high::ResponseRequest request;
+request.model = "gpt-4.1";
+request.input = std::string("What is the capital of France?");
+auto response = client.responses().create(request);
+std::cout << response.output_text() << '\n';
 ```
+
+For incremental output, pass the same request and a callback to
+`openapipp::stream::stream_responses`. The callback receives a typed event
+whose `raw` member keeps the original JSON payload. `StreamSummary::done`
+reports whether a literal `[DONE]` marker appeared; Responses streams can
+also end with a `response.completed` event and no such marker.
 
 ## Key Differences from Chat Completions
 
@@ -40,7 +49,7 @@ auto response = client.responses_create_json(body_json);
   structured array of content parts.
 - **Tool integration**: Built-in tools like `web_search`, `file_search`, and
   `code_interpreter` are configured directly in the request.
-- **Structured output**: The `text` field in the response contains a `format`
+- **Structured output**: The `text` field in the request contains a `format`
   sub-field for specifying output structure.
 
 ## Response Format

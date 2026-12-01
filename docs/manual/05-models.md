@@ -26,7 +26,10 @@ std::string result = low::models_delete(http, "ft:gpt-3.5-turbo:my-org::abc123")
 auto client = openapipp::high::Client::from_env();
 
 // List models as JSON string
-std::string models_json = client.models_list_json();
+auto page = client.models().list();
+for (const auto& model : page.data) {
+  std::cout << model.id.value() << '\n';
+}
 ```
 
 ## Model Object Structure

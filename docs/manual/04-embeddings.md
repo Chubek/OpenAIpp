@@ -20,8 +20,11 @@ std::string result = low::embeddings_create(http, R"({
 
 ```cpp
 auto client = openapipp::high::Client::from_env();
-auto response = client.embeddings_create_json(body_json);
-// response.json contains the embedding vectors
+openapipp::high::EmbeddingRequest request;
+request.model = "text-embedding-3-small";
+request.input = std::string("An example sentence.");
+auto response = client.embeddings().create(request);
+const auto& vector = response.data.at(0).embedding;
 ```
 
 ## Available Models

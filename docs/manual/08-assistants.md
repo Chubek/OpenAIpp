@@ -4,9 +4,14 @@ The Assistants API enables building AI agents that can use tools, maintain
 conversation threads, and access files. An assistant is a configured agent
 with a model, instructions, and optional tools.
 
-## Low-Level API
+## Legacy Low-Level API
+
+These bindings live in `<OpenAIpp/Low/Assistants.hpp>` for legacy callers.
+For new code, use Responses and Conversations.
 
 ```cpp
+#include <OpenAIpp/Low/Assistants.hpp>
+
 namespace low = openapipp::low;
 
 low::HttpClient http(low::from_env());

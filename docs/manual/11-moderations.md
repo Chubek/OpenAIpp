@@ -8,6 +8,7 @@ multiple categories.
 ```cpp
 namespace low = openapipp::low;
 
+// Moderations is exposed through the raw layer in 0.2.
 low::HttpClient http(low::from_env());
 
 std::string result = low::moderations_create(http, R"({

@@ -134,7 +134,7 @@ base64_decode (std::string_view text)
 
   std::vector<unsigned char> out;
   out.reserve (text.size () * 3 / 4);
-  int accumulator = 0;
+  std::uint32_t accumulator = 0;
   int bits = 0;
   for (char c : text)
     {
@@ -143,7 +143,7 @@ base64_decode (std::string_view text)
       const int decoded = value (c);
       if (decoded < 0)
         continue;
-      accumulator = (accumulator << 6) | decoded;
+      accumulator = (accumulator << 6) | static_cast<std::uint32_t> (decoded);
       bits += 6;
       if (bits >= 8)
         {

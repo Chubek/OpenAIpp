@@ -37,15 +37,10 @@ The high-level client wraps the endpoint in a typed method:
 
 ```cpp
 auto client = openapipp::high::Client::from_env();
-auto response = client.chat_completions_create_json(body_json);
-```
-
-The `ResponseText` struct wraps the JSON string:
-
-```cpp
-struct ResponseText {
-  std::string json;
-};
+openapipp::high::ChatCompletionRequest request;
+request.model = "gpt-4.1";
+request.messages.emplace_back().content = std::string("What is C++20?");
+auto response = client.chat().create(request);
 ```
 
 ## Message Format
@@ -57,15 +52,17 @@ Each message in the `messages` array is a JSON object with at minimum:
 
 ## Streaming
 
-Streaming chat completions requires setting `"stream": true` in the request
-body and using `httplib`'s content receiver. The low-level function returns
-the full response; for streaming, use the `HttpClient` directly with a custom
-content receiver.
+Use `openapipp::stream::stream_chat(client, request, handler)` to receive
+incremental `ChatStreamEvent` values. It sets `stream` on the wire without
+modifying `request`. Inspect `event.chunk` for all choices or `event.delta`
+for the first choice's text fragment when present.
 
 ## Error Handling
 
-All HTTP errors are surfaced as `openapipp::low::HttpError`, which inherits
-from `std::runtime_error` and carries:
+The raw `chat_completions_create` and typed `chat().create` methods report
+HTTP errors as `openapipp::low::HttpError`, a subtype of `core::ApiError`.
+Streaming reports `core::ApiError` for unsuccessful HTTP responses. The
+low-level exception retains these legacy fields:
 
 - `http_status`: The HTTP status code (e.g., 429 for rate limits)
 - `transport_error`: The `httplib::Error` enum value

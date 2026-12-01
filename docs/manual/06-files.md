@@ -33,8 +33,10 @@ The low-level API supports:
 - `files_list`: List all uploaded files
 - `files_delete`: Delete a file by ID
 
-For file upload and content retrieval, use the `HttpClient` directly with
-multipart form data, as the file content is binary.
+`low::files_upload` accepts multipart form data and `low::files_content`
+returns bytes in a `std::string`, including any embedded NULs. The typed
+client offers `client.files().upload(upload)` with a `high::FileUpload`, and
+`client.files().content(id)` to download the bytes.
 
 ## Next Steps
 
