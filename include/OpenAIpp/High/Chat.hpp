@@ -581,6 +581,7 @@ struct ChatStreamEvent
   core::json raw;
   std::optional<ChatCompletionChunk> chunk;
   std::optional<std::string> delta;
+  std::string event_name; ///< Name from the SSE envelope, if supplied.
 };
 
 inline ChatStreamEvent

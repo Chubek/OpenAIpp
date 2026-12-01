@@ -1136,6 +1136,7 @@ struct ResponseStreamEvent
   std::optional<int> content_index;
   std::optional<std::string> delta;
   std::optional<std::string> text;
+  std::string event_name; ///< Name from the SSE envelope, if supplied.
 };
 
 inline ResponseStreamEvent
