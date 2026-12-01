@@ -379,8 +379,10 @@ public:
             auto error = payload.find ("error");
             if (error != payload.end () && error->is_object ())
               {
-                api_message = error->value ("message", "");
-                type = error->value ("type", "");
+                if (error->contains ("message") && error->at ("message").is_string ())
+                  api_message = error->at ("message").get<std::string> ();
+                if (error->contains ("type") && error->at ("type").is_string ())
+                  type = error->at ("type").get<std::string> ();
                 if (error->contains ("code") && error->at ("code").is_string ())
                   code = error->at ("code").get<std::string> ();
                 if (!api_message.empty ())

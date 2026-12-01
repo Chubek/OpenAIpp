@@ -258,14 +258,16 @@ public:
   /// @brief Send a request and forward raw response bytes incrementally.
   ///
   /// The default implementation buffers the whole response and invokes
-  /// @p on_data once. Returning false from @p on_data aborts the transfer.
+  /// @p on_data once for a successful response. Error bodies are returned
+  /// to the caller. Returning false from @p on_data aborts the transfer.
   virtual HttpResponse
   send_stream (const HttpRequest &request,
                const std::function<bool (std::string_view)> &on_data,
                const core::CancellationToken &token)
   {
     auto response = send (request, token);
-    if (on_data && !response.body.empty ())
+    token.throw_if_cancelled ();
+    if (response.ok () && on_data && !response.body.empty ())
       on_data (response.body);
     return response;
   }

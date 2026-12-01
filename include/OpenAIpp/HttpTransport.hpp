@@ -263,44 +263,42 @@ private:
         && !request.body.content_type.empty ())
       outbound.headers.emplace ("Content-Type", request.body.content_type);
 
-    std::atomic<bool> aborted{ false };
+    bool aborted = false;
+    HttpResponse streamed;
     if (on_data)
-      outbound.content_receiver
-          = [&on_data, &aborted, &token] (const char *data, std::size_t size,
+      {
+        outbound.response_handler = [&] (const httplib::Response &response) {
+          streamed.status = response.status;
+          streamed.headers = detail::to_headers (response.headers);
+          streamed.request_id = request_id (response.headers);
+          return !token.cancelled ();
+        };
+        outbound.content_receiver = [&] (const char *data, std::size_t size,
                                           std::uint64_t, std::uint64_t) {
-              if (token.cancelled ())
-                {
-                  aborted.store (true, std::memory_order_release);
-                  return false;
-                }
-              if (!on_data (std::string_view (data, size)))
-                {
-                  aborted.store (true, std::memory_order_release);
-                  return false;
-                }
+          if (token.cancelled ())
+            return false;
+          if (!streamed.ok ())
+            {
+              streamed.body.append (data, size);
               return true;
-            };
+            }
+          aborted = !on_data (std::string_view (data, size));
+          return !aborted;
+        };
+      }
 
     auto client = make_client (request);
     httplib::Result result = client.send (outbound);
 
     if (!result)
       {
-        if (result.error () == httplib::Error::Canceled && aborted.load ())
+        token.throw_if_cancelled ();
+        if (result.error () == httplib::Error::Canceled && aborted)
           {
-            if (token.cancelled ())
-              throw core::CancelledError ();
-            HttpResponse aborted_response;
-            aborted_response.status = result->status;
-            aborted_response.headers = detail::to_headers (result->headers);
-            aborted_response.request_id = request_id (result->headers);
-            aborted_response.effective_url
+            streamed.effective_url
                 = core::join_url (config_.base_url, outbound.path);
-            return aborted_response;
+            return streamed;
           }
-        if (result.error () == httplib::Error::Canceled
-            && token.cancelled ())
-          throw core::CancelledError ();
 
         const std::string message
             = "transport error: " + httplib::to_string (result.error ());
@@ -314,7 +312,7 @@ private:
     HttpResponse response;
     response.status = result->status;
     response.headers = detail::to_headers (result->headers);
-    response.body = result->body;
+    response.body = on_data ? std::move (streamed.body) : std::move (result->body);
     response.request_id = request_id (result->headers);
     response.effective_url
         = core::join_url (config_.base_url, outbound.path);
