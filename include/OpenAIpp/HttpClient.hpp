@@ -119,7 +119,8 @@ public:
           }
         catch (const core::TransportError &error)
           {
-            if (!error.retryable () || attempt >= attempts)
+            if (!error.retryable () || attempt >= attempts
+                || !may_retry (request.method))
               throw;
             wait (attempt, std::nullopt, token);
             continue;

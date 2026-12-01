@@ -13,7 +13,7 @@ namespace low = openapipp::low;
 low::HttpClient http(low::from_env());
 
 // Generate an image
-std::string result = low::images_generations_create(http, R"({
+std::string result = low::images_generate(http, R"({
   "model": "dall-e-3",
   "prompt": "A serene mountain landscape at sunset",
   "n": 1,
@@ -40,8 +40,8 @@ DALL-E 2 supports:
 Modify parts of an existing image using a mask:
 
 ```cpp
-// POST /images/edits with multipart form data
-// Requires: image, prompt, and optional mask
+// form is an openapipp::http::MultipartForm with image, prompt and optional mask.
+auto edited = low::images_edit(http, std::move(form));
 ```
 
 ## Image Variations
@@ -49,8 +49,8 @@ Modify parts of an existing image using a mask:
 Create variations of an existing image:
 
 ```cpp
-// POST /images/variations with multipart form data
-// Requires: image
+// form is an openapipp::http::MultipartForm with an image file.
+auto variation = low::images_variation(http, std::move(form));
 ```
 
 ## Next Steps

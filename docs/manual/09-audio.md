@@ -12,8 +12,10 @@ namespace low = openapipp::low;
 
 low::HttpClient http(low::from_env());
 
-// The speech endpoint returns binary audio data, not JSON.
-// Use the HttpClient directly for streaming the response.
+// Returns audio bytes, not JSON.
+std::string bytes = low::audio_speech_create(http, R"({
+  "model": "tts-1", "voice": "alloy", "input": "Hello."
+})");
 ```
 
 Available voices include `"alloy"`, `"echo"`, `"fable"`, `"onyx"`, `"nova"`,
@@ -25,8 +27,8 @@ and `pcm`.
 The transcriptions endpoint converts audio to text:
 
 ```cpp
-// Transcribe audio using Whisper models
-// POST /audio/transcriptions with multipart form data
+// form is an openapipp::http::MultipartForm with model and file parts.
+auto transcript = low::audio_transcription_create(http, std::move(form));
 ```
 
 The `model` parameter accepts `whisper-1`. Supported input formats include
@@ -37,8 +39,8 @@ The `model` parameter accepts `whisper-1`. Supported input formats include
 The translations endpoint translates audio to English text:
 
 ```cpp
-// Translate non-English audio to English
-// POST /audio/translations with multipart form data
+// form contains the translation model and audio file.
+auto translation = low::audio_translation_create(http, std::move(form));
 ```
 
 ## Voices

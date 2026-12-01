@@ -137,7 +137,7 @@ struct Batch
           && source.at ("error_file_id").is_string ())
         batch.error_file_id = source.at ("error_file_id").get<std::string> ();
       batch.created_at = source.value ("created_at", std::int64_t{ 0 });
-      auto timestamp = [&source, &batch] (const char *key,
+      auto timestamp = [&source] (const char *key,
                                           std::optional<std::int64_t> &out) {
         if (source.contains (key) && source.at (key).is_number ())
           out = source.at (key).get<std::int64_t> ();

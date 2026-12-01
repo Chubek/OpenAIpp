@@ -77,8 +77,12 @@ struct ClientConfig
     if (auto value = env::get ("OPENAI_VERIFY_TLS"); value && !value->empty ())
       config.verify_tls = parse_bool (*value, "OPENAI_VERIFY_TLS");
     if (auto value = env::get ("OPENAI_MAX_RETRIES"); value && !value->empty ())
-      config.retry.max_attempts
-          = parse_int (*value, "OPENAI_MAX_RETRIES") + 1;
+      {
+        const int retries = parse_int (*value, "OPENAI_MAX_RETRIES");
+        if (retries < 0 || retries > 9)
+          throw ConfigError ("OPENAI_MAX_RETRIES must be in 0..9");
+        config.retry.max_attempts = retries + 1;
+      }
 
     return config;
   }
@@ -102,7 +106,7 @@ struct ClientConfig
       throw ConfigError ("retry.initial_backoff must not be negative");
     if (retry.max_backoff < retry.initial_backoff)
       throw ConfigError ("retry.max_backoff must be >= initial_backoff");
-    if (retry.jitter_ratio < 0.0 || retry.jitter_ratio > 1.0)
+    if (!(retry.jitter_ratio >= 0.0 && retry.jitter_ratio <= 1.0))
       throw ConfigError ("retry.jitter_ratio must be in [0, 1]");
 
     for (unsigned char c : api_key)

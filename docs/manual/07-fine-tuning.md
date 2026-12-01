@@ -28,6 +28,7 @@ std::string cancel = low::fine_tuning_jobs_cancel(http, "ftjob-abc123");
 
 // List job events
 std::string events = low::fine_tuning_jobs_events_list(http, "ftjob-abc123");
+std::string checkpoints = low::fine_tuning_jobs_checkpoints_list(http, "ftjob-abc123");
 ```
 
 ## Job Lifecycle

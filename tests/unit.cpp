@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace
@@ -16,11 +17,14 @@ struct Mock : http::Transport
 {
   std::vector<http::HttpRequest> requests;
   std::vector<http::HttpResponse> scripted;
+  bool fail_next = false;
 
   http::HttpResponse send (const http::HttpRequest &req,
                            const core::CancellationToken &) override
   {
     requests.push_back (req);
+    if (std::exchange (fail_next, false))
+      throw core::TransportError ("mock timeout", true);
     return scripted.at (requests.size () - 1);
   }
 
@@ -85,6 +89,10 @@ void requests_and_retries ()
   m->add (200, R"({"id":"resp","output":[{"type":"future","value":9}]})");
   auto response = client.responses ().create (req);
   assert (std::get<high::UnknownItem> (response.output.at (0)).raw.at ("value") == 9);
+  m->fail_next = true;
+  try { (void) client.responses ().create (req); assert (false); }
+  catch (const low::HttpError &) {}
+  assert (m->requests.size () == 5 && waits.size () == 1);
 }
 
 void streaming ()
