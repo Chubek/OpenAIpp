@@ -12,6 +12,14 @@ add_library(openaipp::openaipp ALIAS openaipp)
 
 target_compile_features(openaipp INTERFACE cxx_std_20)
 
+include(CMakeFindDependencyMacro)
+
+if(@OPENAIPP_WITH_OPENSSL@)
+    find_dependency(OpenSSL)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/openaippTargets.cmake")
+
 target_include_directories(
   openaipp
   INTERFACE
