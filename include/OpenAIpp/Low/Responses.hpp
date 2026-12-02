@@ -5,6 +5,7 @@
 #include <string>
 #include <string_view>
 #include <stdexcept>
+#include <utility>
 
 #include <OpenAIpp/Low/Client.hpp>
 #include <OpenAIpp/Low/Generated.hpp>
@@ -18,12 +19,31 @@ responses_create (HttpClient &http, std::string body_json)
 }
 
 inline std::string
-responses_retrieve (HttpClient &http, std::string_view response_id)
+responses_input_tokens (HttpClient &client, std::string body_json)
+{
+  // Keep the API error code, type and retry information from the HTTP client.
+  return client.http ().request_text (
+      http::HttpMethod::post, std::string (generated::getinputtokencounts_path),
+      http::Body::text (std::move (body_json), "application/json"));
+}
+
+inline std::string
+responses_compact (HttpClient &client, std::string body_json)
+{
+  return client.http ().request_text (
+      http::HttpMethod::post, std::string (generated::compactconversation_path),
+      http::Body::text (std::move (body_json), "application/json"));
+}
+
+inline std::string
+responses_retrieve (HttpClient &http, std::string_view response_id,
+                    core::QueryParams query = {})
 {
   if (response_id.empty ())
     throw std::invalid_argument ("response_id must not be empty");
   return http.get (fill_path (generated::get_response_path,
-                              { { "response_id", response_id } }));
+                              { { "response_id", response_id } }),
+                   std::move (query));
 }
 
 inline std::string

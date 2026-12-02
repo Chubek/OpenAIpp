@@ -50,6 +50,30 @@ fine_tuning_jobs_cancel (HttpClient &http,
 }
 
 inline std::string
+fine_tuning_jobs_pause (HttpClient &client,
+                        std::string_view fine_tuning_job_id)
+{
+  if (fine_tuning_job_id.empty ())
+    throw std::invalid_argument ("fine_tuning_job_id must not be empty");
+  return client.http ().request_text (
+      http::HttpMethod::post,
+      fill_path (generated::pause_fine_tuning_job_path,
+                 { { "fine_tuning_job_id", fine_tuning_job_id } }));
+}
+
+inline std::string
+fine_tuning_jobs_resume (HttpClient &client,
+                         std::string_view fine_tuning_job_id)
+{
+  if (fine_tuning_job_id.empty ())
+    throw std::invalid_argument ("fine_tuning_job_id must not be empty");
+  return client.http ().request_text (
+      http::HttpMethod::post,
+      fill_path (generated::resume_fine_tuning_job_path,
+                 { { "fine_tuning_job_id", fine_tuning_job_id } }));
+}
+
+inline std::string
 fine_tuning_jobs_events_list (HttpClient &http,
                               std::string_view fine_tuning_job_id,
                               core::QueryParams query = {})

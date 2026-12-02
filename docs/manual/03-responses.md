@@ -41,7 +41,17 @@ For incremental output, pass the same request and a callback to
 `openapipp::stream::stream_responses`. The callback receives a typed event
 whose `raw` member keeps the original JSON payload. `StreamSummary::done`
 reports whether a literal `[DONE]` marker appeared; Responses streams can
-also end with a `response.completed` event and no such marker.
+also end with a `response.completed` event and no such marker. Inspect the
+terminal event and response status to distinguish completion, failure and
+incomplete output; EOF alone does not establish completion.
+
+To stream an existing response, use
+`stream::stream_response_retrieve(client, response_id, handler, options)`.
+`ResponseStreamRetrieveOptions` accepts `starting_after` for resuming after an
+event sequence number, `include` fields, and `include_obfuscation`. The handler
+and returned summary have the same behavior as for `stream_responses`. Ordinary
+`client.responses().retrieve(id, query)` also accepts query parameters; do not
+set `stream=true` on that non-streaming method.
 
 ## Key Differences from Chat Completions
 

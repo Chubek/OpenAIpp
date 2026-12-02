@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -34,10 +35,31 @@ struct EmbeddingRequest
     if (model.empty ())
       throw core::Error (core::ErrorCode::invalid_argument,
                          "embedding request requires a model");
-    if (std::holds_alternative<std::string> (input)
-        && std::get<std::string> (input).empty ())
+    std::visit ([] (const auto &value) {
+      if (value.empty ())
+        throw core::Error (core::ErrorCode::invalid_argument,
+                           "embedding request requires non-empty input");
+      using T = std::decay_t<decltype (value)>;
+      if constexpr (!std::is_same_v<T, std::string>)
+        {
+          if (value.size () > 2048)
+            throw core::Error (core::ErrorCode::invalid_argument,
+                               "embedding input array exceeds 2048 elements");
+          if constexpr (std::is_same_v<T, std::vector<std::string>>
+                        || std::is_same_v<T, std::vector<std::vector<int>>>)
+            for (const auto &item : value)
+              if (item.empty ())
+                throw core::Error (core::ErrorCode::invalid_argument,
+                                   "embedding inputs must not be empty");
+        }
+    }, input);
+    if (dimensions && *dimensions < 1)
       throw core::Error (core::ErrorCode::invalid_argument,
-                         "embedding request requires input");
+                         "embedding dimensions must be positive");
+    if (encoding_format && *encoding_format != "float"
+        && *encoding_format != "base64")
+      throw core::Error (core::ErrorCode::invalid_argument,
+                         "embedding encoding_format must be float or base64");
   }
 
   [[nodiscard]] core::json

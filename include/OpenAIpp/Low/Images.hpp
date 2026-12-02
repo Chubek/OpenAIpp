@@ -23,6 +23,13 @@ images_edit (HttpClient &http, http::MultipartForm form)
                               std::move (form));
 }
 
+/// @brief Edit images with a raw JSON request body.
+inline std::string
+images_edit_json (HttpClient &http, std::string body_json)
+{
+  return http.post (generated::create_image_edit_path, std::move (body_json));
+}
+
 inline std::string
 images_variation (HttpClient &http, http::MultipartForm form)
 {

@@ -101,10 +101,10 @@ public:
   }
 
   Response
-  retrieve (std::string_view response_id) const
+  retrieve (std::string_view response_id, core::QueryParams query = {}) const
   {
     return detail::parse_body_as<Response> (
-        low::responses_retrieve (*client_, response_id));
+        low::responses_retrieve (*client_, response_id, std::move (query)));
   }
 
   DeletedObject
@@ -498,8 +498,12 @@ public:
 
   ConversationItemPage
   items_create (std::string_view conversation_id,
-                const std::vector<InputItem> &items) const
+                const std::vector<InputItem> &items,
+                const ConversationItemOptions &options = {}) const
   {
+    if (items.size () > 20)
+      throw core::Error (core::ErrorCode::invalid_argument,
+                         "at most 20 conversation items may be created at once");
     core::json body = { { "items", core::json::array () } };
     for (const auto &item : items)
       {
@@ -507,31 +511,48 @@ public:
         to_json (encoded, item);
         body["items"].push_back (std::move (encoded));
       }
-    return InputItemPage::from_json (detail::parse_body (
+    return detail::parse_body_as<ConversationItemPage> (
         low::conversations_items_create (*client_, conversation_id,
-                                         core::json_dump (body))));
+                                         core::json_dump (body),
+                                         options.to_query ()));
   }
 
+  /// @brief List items using the after cursor, limit and order from page.
+  /// The before cursor is not supported by this endpoint.
   ConversationItemPage
   items_list (std::string_view conversation_id,
-              const PageRequest &page = {}) const
+              const PageRequest &page = {},
+              const ConversationItemOptions &options = {}) const
   {
-    return InputItemPage::from_json (detail::parse_body (
-        low::conversations_items_list (*client_, conversation_id,
-                                       page.to_query ())));
+    auto pagination = page;
+    pagination.before.reset ();
+    return detail::parse_body_as<ConversationItemPage> (
+        low::conversations_items_list (
+            *client_, conversation_id, options.to_query (pagination.to_query ())));
   }
 
   InputItem
   items_retrieve (std::string_view conversation_id,
-                  std::string_view item_id) const
+                  std::string_view item_id,
+                  const ConversationItemOptions &options = {}) const
   {
+    const auto body = low::conversations_items_retrieve (
+        *client_, conversation_id, item_id, options.to_query ());
     InputItem item;
-    high::from_json (detail::parse_body (low::conversations_items_retrieve (
-                         *client_, conversation_id, item_id)),
-                     item);
+    high::from_json (detail::parse_body (body), item);
     return item;
   }
 
+  /// @brief Delete an item and return the updated conversation.
+  Conversation
+  items_delete (std::string_view conversation_id, std::string_view item_id) const
+  {
+    return detail::parse_body_as<Conversation> (
+        low::conversations_items_delete (*client_, conversation_id, item_id));
+  }
+
+  /// @brief Legacy decoder; use items_delete for the conversation resource.
+  /// A conversation resource omits the deleted flag, which decodes as false.
   DeletedObject
   items_del (std::string_view conversation_id,
              std::string_view item_id) const

@@ -100,11 +100,16 @@ struct ChatContentPart
 inline void
 to_json (core::json &target, const ChatContentPart &part)
 {
-  target = { { "type", part.type } };
-  if (!part.text.empty ())
+  target = part.raw.is_object () ? part.raw : core::json::object ();
+  target["type"] = part.type;
+  if (!part.text.empty () || target.contains ("text"))
     target["text"] = part.text;
   if (!part.image_url.empty ())
-    target["image_url"] = { { "url", part.image_url } };
+    {
+      if (!target.contains ("image_url") || !target["image_url"].is_object ())
+        target["image_url"] = core::json::object ();
+      target["image_url"]["url"] = part.image_url;
+    }
 }
 
 inline void
@@ -148,11 +153,16 @@ struct ToolCall
 inline void
 to_json (core::json &target, const ToolCall &call)
 {
-  target = { { "id", call.id },
-             { "type", call.type },
-             { "function",
-               { { "name", call.function.name },
-                 { "arguments", call.function.arguments } } } };
+  target = call.raw.is_object () ? call.raw : core::json::object ();
+  target["id"] = call.id;
+  target["type"] = call.type;
+  if (call.type == "function")
+    {
+      if (!target.contains ("function") || !target["function"].is_object ())
+        target["function"] = core::json::object ();
+      target["function"]["name"] = call.function.name;
+      target["function"]["arguments"] = call.function.arguments;
+    }
 }
 
 /// @brief A chat message. A monostate content means JSON null.
@@ -201,7 +211,9 @@ struct ChatMessage
 inline void
 to_json (core::json &target, const ChatMessage &message)
 {
-  target = { { "role", std::string (to_string (message.role)) } };
+  target = message.raw.is_object () ? message.raw : core::json::object ();
+  if (message.role != ChatRole::unknown || !target.contains ("role"))
+    target["role"] = std::string (to_string (message.role));
   if (std::holds_alternative<std::monostate> (message.content))
     target["content"] = nullptr;
   else if (std::holds_alternative<std::string> (message.content))
@@ -309,7 +321,22 @@ struct ChatCompletionRequest
         for (const auto &tool : tools)
           {
             core::json encoded;
-            high::to_json (encoded, tool);
+            if (const auto *function = std::get_if<FunctionTool> (&tool))
+              {
+                core::json definition = function->raw.is_object ()
+                                            ? function->raw : core::json::object ();
+                definition.erase ("type");
+                definition["name"] = function->name;
+                if (!function->description.empty ())
+                  definition["description"] = function->description;
+                definition["parameters"] = function->parameters;
+                if (function->strict || (definition.contains ("strict")
+                                         && !definition["strict"].is_null ()))
+                  definition["strict"] = function->strict;
+                encoded = { { "type", "function" }, { "function", definition } };
+              }
+            else
+              high::to_json (encoded, tool);
             body["tools"].push_back (std::move (encoded));
           }
       }
@@ -350,8 +377,10 @@ struct ChatCompletionRequest
             = source.at ("max_completion_tokens").get<int> ();
       if (source.contains ("max_tokens"))
         request.max_tokens = source.at ("max_tokens").get<int> ();
-      if (source.contains ("stream"))
+      if (source.contains ("stream") && !source.at ("stream").is_null ())
         request.stream = source.at ("stream").get<bool> ();
+      if (source.contains ("store") && !source.at ("store").is_null ())
+        request.store = source.at ("store").get<bool> ();
       if (source.contains ("stop"))
         {
           if (source.at ("stop").is_string ())
@@ -364,7 +393,11 @@ struct ChatCompletionRequest
         for (const auto &item : source.at ("tools"))
           {
             Tool tool;
-            high::from_json (item, tool);
+            if (item.is_object () && item.value ("type", "") == "function"
+                && item.contains ("function") && item.at ("function").is_object ())
+              tool = FunctionTool::from_json (item.at ("function"));
+            else
+              high::from_json (item, tool);
             request.tools.push_back (std::move (tool));
           }
       if (source.contains ("tool_choice"))
@@ -382,7 +415,7 @@ struct ChatCompletionRequest
       request.extra = source;
       for (const char *key :
            { "model", "messages", "temperature", "top_p", "n",
-             "max_completion_tokens", "max_tokens", "stream", "stop", "tools",
+             "max_completion_tokens", "max_tokens", "stream", "store", "stop", "tools",
              "tool_choice", "response_format", "stream_options", "seed",
              "user", "metadata" })
         request.extra.erase (key);

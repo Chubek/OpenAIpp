@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -69,12 +70,14 @@ struct FileObject
 {
   core::FileId id;
   std::string object;
+  /// Reports zero when the size is unavailable; raw preserves a JSON null.
   std::int64_t bytes = 0;
   std::int64_t created_at = 0;
   std::string filename;
   std::string purpose;
   std::string status;
   core::json raw;
+  std::optional<std::int64_t> expires_at = std::nullopt;
 
   [[nodiscard]] FilePurpose
   purpose_kind () const
@@ -89,11 +92,16 @@ struct FileObject
       FileObject file;
       file.id = core::FileId (source.at ("id").get<std::string> ());
       file.object = source.value ("object", "file");
-      file.bytes = source.value ("bytes", std::int64_t{ 0 });
+      if (const auto bytes = source.find ("bytes");
+          bytes != source.end () && !bytes->is_null ())
+        file.bytes = bytes->get<std::int64_t> ();
       file.created_at = source.value ("created_at", std::int64_t{ 0 });
       file.filename = source.value ("filename", "");
       file.purpose = source.value ("purpose", "");
       file.status = source.value ("status", "");
+      if (const auto expiry = source.find ("expires_at");
+          expiry != source.end () && !expiry->is_null ())
+        file.expires_at = expiry->get<std::int64_t> ();
       file.raw = source;
       return file;
     });
@@ -106,8 +114,13 @@ to_json (core::json &target, const FileObject &file)
   target = { { "id", file.id.value () }, { "object", file.object },
              { "bytes", file.bytes }, { "created_at", file.created_at },
              { "filename", file.filename }, { "purpose", file.purpose } };
+  if (file.bytes == 0 && file.raw.contains ("bytes")
+      && file.raw.at ("bytes").is_null ())
+    target["bytes"] = nullptr;
   if (!file.status.empty ())
     target["status"] = file.status;
+  if (file.expires_at)
+    target["expires_at"] = *file.expires_at;
 }
 
 inline void

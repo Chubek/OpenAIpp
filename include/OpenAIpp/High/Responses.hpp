@@ -477,10 +477,11 @@ struct FunctionTool
     return detail::decode ([&] {
       FunctionTool tool;
       tool.name = source.value ("name", "");
-      tool.description = source.value ("description", "");
+      tool.description = detail::optional_string (source, "description");
       if (source.contains ("parameters"))
         tool.parameters = source.at ("parameters");
-      tool.strict = source.value ("strict", false);
+      if (source.contains ("strict") && source.at ("strict").is_boolean ())
+        tool.strict = source.at ("strict").get<bool> ();
       tool.raw = source;
       return tool;
     });
@@ -490,12 +491,14 @@ struct FunctionTool
 inline void
 to_json (core::json &target, const FunctionTool &tool)
 {
-  target = { { "type", "function" }, { "name", tool.name } };
+  target = tool.raw.is_object () ? tool.raw : core::json::object ();
+  target["type"] = "function";
+  target["name"] = tool.name;
   if (!tool.description.empty ())
     target["description"] = tool.description;
   target["parameters"] = tool.parameters;
-  if (tool.strict)
-    target["strict"] = true;
+  if (tool.strict || !target.contains ("strict") || !target["strict"].is_null ())
+    target["strict"] = tool.strict;
 }
 
 struct BuiltinTool

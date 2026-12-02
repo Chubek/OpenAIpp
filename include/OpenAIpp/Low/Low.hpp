@@ -12,6 +12,7 @@
 #include <OpenAIpp/Low/Files.hpp>
 #include <OpenAIpp/Low/Uploads.hpp>
 #include <OpenAIpp/Low/VectorStores.hpp>
+#include <OpenAIpp/Low/Containers.hpp>
 #include <OpenAIpp/Low/Batches.hpp>
 #include <OpenAIpp/Low/Conversations.hpp>
 #include <OpenAIpp/Low/FineTuning.hpp>

@@ -95,6 +95,82 @@ void requests_and_retries ()
   assert (m->requests.size () == 5 && waits.size () == 1);
 }
 
+void spec_regressions ()
+{
+  const auto source = json::parse (R"({"model":"mock","store":false,"messages":[{"role":"user","content":[{"type":"image_url","image_url":{"url":"https://example.com/image","detail":"high"}},{"type":"input_audio","input_audio":{"data":"AA==","format":"wav"}}]}],"tools":[{"type":"function","function":{"name":"lookup","strict":null,"parameters":{"type":"object"}}}]})");
+  auto request = high::ChatCompletionRequest::from_json (source);
+  assert (request.store && !*request.store);
+  auto encoded = request.to_json ();
+  assert (encoded["store"] == false);
+  assert (encoded["tools"][0]["function"]["name"] == "lookup");
+  assert (encoded["tools"][0]["function"]["strict"].is_null ());
+  assert (encoded["messages"][0]["content"] == source["messages"][0]["content"]);
+  high::FunctionTool function;
+  function.name = "lookup";
+  request.tools = { function };
+  assert (request.to_json ()["tools"][0]["function"]["name"] == "lookup");
+  json response_tool;
+  high::to_json (response_tool, function);
+  assert (response_tool["strict"] == false && response_tool["name"] == "lookup");
+  auto nullable_tool = json::parse (R"({"type":"function","name":"f","description":null,"parameters":null,"strict":null,"async":true})");
+  auto parsed = high::FunctionTool::from_json (nullable_tool);
+  high::to_json (response_tool, parsed);
+  assert (response_tool == nullable_tool);
+  high::EmbeddingRequest embedding;
+  embedding.model = "mock";
+  embedding.input = std::vector<std::string>{};
+  try { embedding.validate (); assert (false); } catch (const core::Error &) {}
+  embedding.input = std::vector<std::vector<int>>{{1}, {}};
+  try { embedding.validate (); assert (false); } catch (const core::Error &) {}
+  embedding.input = std::string ("hello");
+  embedding.dimensions = 0;
+  try { embedding.validate (); assert (false); } catch (const core::Error &) {}
+  embedding.dimensions = 1;
+  embedding.validate ();
+}
+
+void retrieval_and_pagination ()
+{
+  auto m = std::make_shared<Mock> ();
+  m->add (200, "event: response.completed\ndata: {\"type\":\"response.completed\",\"sequence_number\":8,\"response\":{\"id\":\"r\",\"status\":\"completed\",\"output\":[]}}\n\n");
+  m->add (200, R"({"id":"r","output":[]})");
+  high::Client client ({}, m);
+  stream::ResponseStreamRetrieveOptions options;
+  options.include = { "reasoning.encrypted_content", "message.output_text.logprobs" };
+  options.starting_after = 7;
+  options.include_obfuscation = false;
+  int count = 0;
+  auto result = stream::stream_response_retrieve (client, "r/a", [&] (const auto &event) {
+    ++count;
+    assert (event.sequence_number == 8 && event.type == "response.completed");
+    assert (event.response && event.response->status == high::ResponseStatus::completed);
+  }, options);
+  assert (count == 1 && !result.done && result.termination == stream::StreamTermination::eof);
+  const auto &req = m->requests.at (0);
+  assert (req.method == http::HttpMethod::get && req.path == "/responses/r%2Fa");
+  assert (req.body.empty ());
+  assert (core::append_query (req.path, req.query) == "/responses/r%2Fa?stream=true&include=reasoning.encrypted_content&include=message.output_text.logprobs&starting_after=7&include_obfuscation=false");
+  assert (http::header_value (req.headers, "Accept") == "text/event-stream");
+  (void) client.responses ().retrieve ("r", {{"include", "reasoning.encrypted_content"}});
+  assert (m->requests.at (1).query.at (0).value == "reasoning.encrypted_content");
+  try { stream::stream_response_retrieve (client, "", [] (const auto &) {}); assert (false); }
+  catch (const std::invalid_argument &) {}
+  int calls = 0;
+  auto collected = high::collect_pages ([&] (const high::PageRequest &page) {
+    assert (page.limit == 17);
+    core::Page<int> result;
+    result.data = { ++calls };
+    result.has_more = calls == 1;
+    if (result.has_more) result.last_id = "cursor";
+    if (calls == 2) assert (page.after == "cursor");
+    return result;
+  }, 17, 2);
+  assert ((collected == std::vector<int>{1, 2}));
+  try { (void) high::collect_pages ([&] (const auto &) { ++calls; return core::Page<int>{}; }, 17, 0); assert (false); }
+  catch (const core::Error &) {}
+  assert (calls == 2);
+}
+
 void streaming ()
 {
   stream::SseParser parser;
@@ -110,6 +186,11 @@ void streaming ()
   auto m = std::make_shared<Mock> ();
   m->add (200, "data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n\ndata: [DONE]\n\n");
   m->add (200, "event: broken\ndata: {\n\n");
+  m->add (200, "data: {\"choices\":[]}\n\n");
+  m->add (200, "data: {\"choices\":[]}\n\ndata: [DONE]\n\n");
+  m->add (200, "data: [DONE]\n\n");
+  m->add (200, "data: {\"choices\":[]}");
+  m->add (200, "data: [DONE]");
   high::Client client ({}, m);
   high::ChatCompletionRequest request;
   request.model = "mock";
@@ -118,8 +199,21 @@ void streaming ()
     assert (event.delta == "hi");
   });
   assert (summary.events == 1 && summary.done);
+  assert (summary.termination == stream::StreamTermination::done_marker);
   try { stream::stream_chat (client, request, [] (const auto &) {}); assert (false); }
   catch (const core::StreamError &error) { assert (std::string_view (error.what ()).find ("broken") != std::string_view::npos); }
+  auto eof = stream::stream_chat (client, request, [] (const auto &) {});
+  assert (!eof.done && eof.termination == stream::StreamTermination::eof);
+  auto stopped = stream::stream_chat (client, request, [] (const auto &) { return false; });
+  assert (!stopped.done && stopped.termination == stream::StreamTermination::handler_stop);
+  stream::StreamOptions options;
+  options.stop_on_done = false;
+  auto continued = stream::stream_chat (client, request, [] (const auto &) {}, options);
+  assert (continued.done && continued.termination == stream::StreamTermination::eof);
+  auto tail = stream::stream_chat (client, request, [] (const auto &) { return false; });
+  assert (!tail.done && tail.termination == stream::StreamTermination::handler_stop);
+  auto tail_done = stream::stream_chat (client, request, [] (const auto &) {});
+  assert (tail_done.done && tail_done.termination == stream::StreamTermination::done_marker);
 }
 
 #if OPENAIPP_HAS_DSL
@@ -148,6 +242,8 @@ int main ()
 {
   core_checks ();
   requests_and_retries ();
+  spec_regressions ();
+  retrieval_and_pagination ();
   streaming ();
 #if OPENAIPP_HAS_DSL
   pipeline ();

@@ -11,6 +11,7 @@
 #include <OpenAIpp/High/Common.hpp>
 #include <OpenAIpp/High/Responses.hpp>
 #include <OpenAIpp/Types.hpp>
+#include <OpenAIpp/Url.hpp>
 
 namespace openapipp::high
 {
@@ -59,6 +60,20 @@ from_json (const core::json &source, Conversation &conversation)
 using ConversationPage = core::Page<Conversation>;
 using ConversationItem = InputItem;
 using ConversationItemPage = InputItemPage;
+
+/// @brief Additional fields to include when creating, listing or retrieving items.
+struct ConversationItemOptions
+{
+  std::vector<std::string> include;
+
+  [[nodiscard]] core::QueryParams
+  to_query (core::QueryParams query = {}) const
+  {
+    for (const auto &field : include)
+      query.push_back ({ "include", field });
+    return query;
+  }
+};
 
 struct ConversationCreateRequest
 {

@@ -26,21 +26,50 @@ std::string job = low::fine_tuning_jobs_retrieve(http, "ftjob-abc123");
 // Cancel a job
 std::string cancel = low::fine_tuning_jobs_cancel(http, "ftjob-abc123");
 
+// Pause or resume a job
+std::string pausing = low::fine_tuning_jobs_pause(http, "ftjob-to-pause");
+std::string resumed = low::fine_tuning_jobs_resume(http, "ftjob-already-paused");
+
 // List job events
 std::string events = low::fine_tuning_jobs_events_list(http, "ftjob-abc123");
 std::string checkpoints = low::fine_tuning_jobs_checkpoints_list(http, "ftjob-abc123");
 ```
 
-## Job Lifecycle
+## Typed Job Lifecycle
 
-A fine-tuning job goes through these states:
+Include `<OpenAIpp/High/FineTuning.hpp>` explicitly to use `FineTuningApi`
+with an existing low-level client. The typed API also exposes `cancel(id)`.
 
-1. `validating_files`: Training data is being validated
-2. `queued`: Job is waiting for resources
-3. `running`: Model is being trained
-4. `succeeded`: Training completed successfully
-5. `failed`: Training failed
-6. `cancelled`: Job was cancelled
+```cpp
+#include <OpenAIpp/High/FineTuning.hpp>
+
+namespace high = openapipp::high;
+namespace low = openapipp::low;
+
+low::HttpClient http(low::from_env());
+high::FineTuningApi jobs(http);
+
+auto page = jobs.list({{"limit", "20"}});
+if (page.has_more && page.last_id)
+    page = jobs.list({{"after", *page.last_id}, {"limit", "20"}});
+
+auto pausing = jobs.pause("ftjob-to-pause");
+auto job = jobs.retrieve("ftjob-to-pause");
+if (job.status == high::FineTuningJobStatus::paused)
+    auto resumed = jobs.resume(job.id);
+```
+
+The job status can be `validating_files`, `queued`, `running`, `pausing`,
+`paused`, `succeeded`, `failed`, or `cancelled`. Pause can return `pausing`
+while the operation completes, and resume can return `queued` while the job
+waits for resources. If the operation is unsupported or the current state
+doesn't allow it, the API can return HTTP 400 as `openapipp::core::ApiError`.
+
+Nullable fields such as `finished_at`, `fine_tuned_model`, and `trained_tokens`
+are represented as `std::optional`; a null or empty error object means there
+is no job error. Future status values map to `FineTuningJobStatus::unknown`
+and remain available in `job.raw`. List results supply `data` and `has_more`;
+`last_id` is derived from the final job and is absent on an empty page.
 
 ## Hyperparameters
 

@@ -121,13 +121,16 @@ template <class Fetch>
 auto
 collect_pages (Fetch &&fetch, int page_limit = 100, int max_pages = 100)
 {
-  auto first = fetch (PageRequest{});
+  if (page_limit <= 0 || max_pages <= 0)
+    throw core::Error (core::ErrorCode::invalid_argument,
+                       "pagination limits must be positive");
+  PageRequest request;
+  request.limit = page_limit;
+  auto first = fetch (request);
   using PageType = std::decay_t<decltype (first)>;
   using T = typename std::decay_t<decltype (first.data)>::value_type;
 
   std::vector<T> out;
-  PageRequest request;
-  request.limit = page_limit;
   PageType page = std::move (first);
   for (int page_index = 0; page_index < max_pages; ++page_index)
     {

@@ -109,10 +109,17 @@ public:
   std::string
   post (std::string_view path, std::string body)
   {
+    return post (path, std::move (body), {});
+  }
+
+  std::string
+  post (std::string_view path, std::string body, core::QueryParams query)
+  {
     return translate ([&] {
       return http_.request_text (
           http::HttpMethod::post, std::string (path),
-          http::Body::text (std::move (body), "application/json"));
+          http::Body::text (std::move (body), "application/json"),
+          std::move (query));
     });
   }
 

@@ -50,6 +50,14 @@ Each message in the `messages` array is a JSON object with at minimum:
 - `role`: One of `"system"`, `"user"`, `"assistant"`, `"tool"`, or `"function"`
 - `content`: The message text (string or array of content parts)
 
+## Function tools and multimodal content
+
+`high::FunctionTool` can be used in `request.tools`; Chat serializes it as a
+nested `function` object, unlike the flattened Responses API representation.
+When parsing messages, content parts retain their original JSON so fields such
+as image detail and audio input survive reserialization. Unmodeled message
+fields are retained in `ChatMessage::raw`.
+
 ## Streaming
 
 Use `openapipp::stream::stream_chat(client, request, handler)` to receive

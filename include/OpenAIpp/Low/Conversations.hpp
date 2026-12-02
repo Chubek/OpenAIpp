@@ -50,14 +50,14 @@ conversations_delete (HttpClient &http, std::string_view conversation_id)
 inline std::string
 conversations_items_create (HttpClient &http,
                             std::string_view conversation_id,
-                            std::string body_json)
+                            std::string body_json, core::QueryParams query = {})
 {
   if (conversation_id.empty ())
     throw std::invalid_argument ("conversation_id must not be empty");
   return http.post (
       fill_path (generated::create_conversation_items_path,
                  { { "conversation_id", conversation_id } }),
-      std::move (body_json));
+      std::move (body_json), std::move (query));
 }
 
 inline std::string
@@ -75,7 +75,8 @@ conversations_items_list (HttpClient &http, std::string_view conversation_id,
 inline std::string
 conversations_items_retrieve (HttpClient &http,
                               std::string_view conversation_id,
-                              std::string_view item_id)
+                              std::string_view item_id,
+                              core::QueryParams query = {})
 {
   if (conversation_id.empty ())
     throw std::invalid_argument ("conversation_id must not be empty");
@@ -83,7 +84,8 @@ conversations_items_retrieve (HttpClient &http,
     throw std::invalid_argument ("item_id must not be empty");
   return http.get (fill_path (generated::get_conversation_item_path,
                               { { "conversation_id", conversation_id },
-                                { "item_id", item_id } }));
+                                { "item_id", item_id } }),
+                   std::move (query));
 }
 
 inline std::string
